@@ -25,6 +25,7 @@ class AssessmentOut(BaseModel):
     completed_at: datetime | None
     error: str | None
     requested_model: str | None
+    processed_images: int
     images: list[ImageOut]
     report: dict | None
 

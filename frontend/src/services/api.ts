@@ -53,10 +53,37 @@ export function setSelectedModel(model: ModelId): void {
   sessionStorage.setItem(MODEL_KEY, model);
 }
 
-export async function fetchModels(): Promise<ModelInfo[]> {
-  const res = await fetch(`${API_BASE}/api/models`);
-  if (!res.ok) throw new Error(`Could not load models (${res.status})`);
-  return res.json();
+/** Model catalog. When no backend is reachable the app runs fully
+ * in-browser (demo engine), so this never throws for network failures. */
+export async function fetchModels(): Promise<{
+  models: ModelInfo[];
+  online: boolean;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/api/models`);
+    if (!res.ok) throw new Error(`Could not load models (${res.status})`);
+    return { models: await res.json(), online: true };
+  } catch {
+    return {
+      online: false,
+      models: [
+        {
+          id: "locate_anything",
+          name: "NVIDIA Locate Anything 3B",
+          available: false,
+          mode_if_selected: "demo",
+          requires: "NVIDIA CUDA GPU (~7 GB VRAM)",
+        },
+        {
+          id: "yolov5",
+          name: "YOLOv5",
+          available: false,
+          mode_if_selected: "demo",
+          requires: "a running backend",
+        },
+      ],
+    };
+  }
 }
 
 export interface Report {
@@ -76,15 +103,17 @@ export interface Report {
   };
   findings: Finding[];
   recommended_next_steps: string[];
+  notes?: string[];
   disclaimer: string;
 }
 
 export interface Assessment {
-  id: number;
+  id: number | string; // numeric from the API; "local-…" from the browser engine
   status: "pending" | "processing" | "completed" | "failed";
   created_at: string;
   completed_at: string | null;
   error: string | null;
+  processed_images?: number;
   images: { id: number; filename: string; file_size: number }[];
   report: Report | null;
 }
@@ -92,14 +121,18 @@ export interface Assessment {
 export async function createAssessment(
   files: File[],
   model: ModelId
-): Promise<{ id: number }> {
+): Promise<{ id: number | string }> {
   const form = new FormData();
   files.forEach((f) => form.append("files", f));
   form.append("model", model);
-  const res = await fetch(`${API_BASE}/api/assessments`, {
-    method: "POST",
-    body: form,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/assessments`, { method: "POST", body: form });
+  } catch {
+    // No backend reachable: run the whole pipeline in the browser instead.
+    const { createLocalAssessment } = await import("@/services/localEngine");
+    return createLocalAssessment(files, model);
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new Error(body?.detail ?? `Upload failed (${res.status})`);
@@ -127,6 +160,8 @@ export async function loadDemoImages(): Promise<File[]> {
 }
 
 export async function getAssessment(id: string | number): Promise<Assessment> {
+  const { isLocalId, getLocalAssessment } = await import("@/services/localEngine");
+  if (isLocalId(id)) return getLocalAssessment(String(id));
   const res = await fetch(`${API_BASE}/api/assessments/${id}`);
   if (!res.ok) throw new Error(`Assessment not found (${res.status})`);
   return res.json();

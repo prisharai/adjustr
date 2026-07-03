@@ -243,6 +243,22 @@ DAMAGE_TYPES: tuple[DamageType, ...] = (
         next_steps=("Check subfloor moisture before replacing finish flooring",),
     ),
     DamageType(
+        slug="burned_flooring",
+        query="burned, scorched, or singed carpet or flooring",
+        peril=Peril.FIRE_SMOKE,
+        component=Component.FLOORING,
+        cost_ranges={
+            Severity.MINOR: (150, 500),
+            Severity.MODERATE: (500, 1500),
+            Severity.MAJOR: (1500, 5000),
+            Severity.SEVERE: (5000, 15000),
+        },
+        next_steps=(
+            "Patch or replace the affected carpet/flooring section",
+            "Inspect padding and subfloor beneath the burn for hidden damage",
+        ),
+    ),
+    DamageType(
         slug="fallen_debris",
         query="fallen tree, large branch, or storm debris on or against a structure",
         peril=Peril.WIND_STORM,

@@ -12,18 +12,13 @@ import {
 export default function ModelSelectPage() {
   const router = useRouter();
   const [models, setModels] = useState<ModelInfo[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [online, setOnline] = useState<boolean>(true);
 
   useEffect(() => {
-    fetchModels()
-      .then(setModels)
-      .catch((e) =>
-        setError(
-          e instanceof Error
-            ? `${e.message} — is the backend running on port 8000?`
-            : "Could not reach the backend"
-        )
-      );
+    fetchModels().then(({ models, online }) => {
+      setModels(models);
+      setOnline(online);
+    });
   }, []);
 
   const choose = (model: ModelId) => {
@@ -44,7 +39,14 @@ export default function ModelSelectPage() {
         photos with — you can switch at any time.
       </p>
 
-      {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
+      {!online && (
+        <div className="mt-6 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          No inference backend detected — the app is running{" "}
+          <strong>fully in your browser</strong>. Everything works, and the
+          five sample photos return verified findings; other images get
+          clearly-labeled demo output. Connect a backend for real inference.
+        </div>
+      )}
 
       <div className="mt-8 space-y-4">
         <div
@@ -88,6 +90,12 @@ export default function ModelSelectPage() {
             used. Runs in real time on any machine — kept as the baseline the
             benchmark measures Locate Anything against.
           </p>
+          {!online && (
+            <p className="mt-2 text-xs text-gray-500">
+              Needs a running backend for real inference; without one it uses
+              the in-browser demo engine.
+            </p>
+          )}
         </div>
       </div>
     </main>

@@ -86,6 +86,31 @@ def get_detector(backend: str) -> Detector:
         return _detectors[backend]
 
 
+def _annotate_closed_set(report: dict, per_image: list, detector_name: str) -> None:
+    """Closed-set COCO detectors (YOLO) have no damage classes, so a bare
+    empty report reads as a failure. Explain the limitation and list what the
+    model *did* see — this baseline gap is the point of the project."""
+    if not detector_name.startswith("yolo"):
+        return
+    from collections import Counter
+
+    objects = Counter(d.label for _, dets in per_image for d in dets)
+    seen = (
+        "It did detect: "
+        + ", ".join(f"{label} ×{n}" for label, n in objects.most_common(8))
+        + "."
+        if objects
+        else "It detected no objects it recognizes in these photos."
+    )
+    report["notes"] = [
+        f"{detector_name.upper()} is a closed-set COCO object detector with no "
+        "property-damage classes, so it usually reports no damage. " + seen,
+        "This baseline limitation is what the project addresses — select "
+        "NVIDIA Locate Anything 3B for damage-aware analysis, or see the "
+        "benchmark for the quantified comparison.",
+    ]
+
+
 def run_assessment(assessment_id: int) -> None:
     """Background task entry point: detect damage in every image, build the
     report, and persist status transitions (processing → completed/failed)."""
@@ -106,11 +131,14 @@ def run_assessment(assessment_id: int) -> None:
                 assessment_id, requested, backend, mode,
             )
         detector = get_detector(backend)
+        per_image = []
         with _inference_lock:
-            per_image = [
-                (img.filename, detector.detect(Path(img.stored_path), ALL_QUERIES))
-                for img in assessment.images
-            ]
+            for img in assessment.images:
+                per_image.append(
+                    (img.filename, detector.detect(Path(img.stored_path), ALL_QUERIES))
+                )
+                assessment.processed_images = len(per_image)
+                db.commit()  # progress is polled by the client for its ETA
 
         assessment.report = build_assessment(
             per_image,
@@ -118,6 +146,7 @@ def run_assessment(assessment_id: int) -> None:
             requested_model=requested,
             mode=mode,
         )
+        _annotate_closed_set(assessment.report, per_image, detector.name)
         assessment.status = AssessmentStatus.COMPLETED
         assessment.completed_at = datetime.now(timezone.utc)
         db.commit()

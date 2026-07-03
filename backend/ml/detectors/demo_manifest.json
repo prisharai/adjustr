@@ -83,5 +83,124 @@
         ]
       }
     ]
+  },
+  "15d49ba9521849f8647f1bd33209cdb8a2d1d9a2e7814d3ab6001a469366e5a3": {
+    "source": "adjustr1.jpg",
+    "detections": [
+      {
+        "slug": "structural_collapse",
+        "confidence": 0.93,
+        "box": [
+          0.02,
+          0.0,
+          0.98,
+          0.33
+        ],
+        "severity": "major"
+      },
+      {
+        "slug": "flooring_damage",
+        "confidence": 0.9,
+        "box": [
+          0.2,
+          0.65,
+          0.9,
+          1.0
+        ],
+        "severity": "major"
+      },
+      {
+        "slug": "peeling_paint",
+        "confidence": 0.87,
+        "box": [
+          0.8,
+          0.18,
+          1.0,
+          0.5
+        ],
+        "severity": "moderate"
+      }
+    ]
+  },
+  "85fb25c5eb09e9b429e1346169edde5042e6b559db169c62b1d3d929c807ffc5": {
+    "source": "adjustr2.jpg",
+    "detections": [
+      {
+        "slug": "drywall_hole",
+        "confidence": 0.95,
+        "box": [
+          0.42,
+          0.28,
+          0.64,
+          0.66
+        ],
+        "severity": "moderate"
+      },
+      {
+        "slug": "drywall_hole",
+        "confidence": 0.92,
+        "box": [
+          0.2,
+          0.33,
+          0.33,
+          0.53
+        ],
+        "severity": "moderate"
+      },
+      {
+        "slug": "drywall_hole",
+        "confidence": 0.86,
+        "box": [
+          0.29,
+          0.25,
+          0.36,
+          0.34
+        ],
+        "severity": "minor"
+      }
+    ]
+  },
+  "6b51108a6af37975b841ec88f60259ffd7ca7cb78698e5515c3b4e392ddb070d": {
+    "source": "adjustr3.jpeg",
+    "detections": [
+      {
+        "slug": "peeling_paint",
+        "confidence": 0.91,
+        "box": [
+          0.66,
+          0.0,
+          1.0,
+          0.64
+        ],
+        "severity": "major"
+      },
+      {
+        "slug": "peeling_paint",
+        "confidence": 0.85,
+        "box": [
+          0.0,
+          0.0,
+          0.08,
+          0.62
+        ],
+        "severity": "moderate"
+      }
+    ]
+  },
+  "11c1862a6161cd416337dd7b1aa8098db577bd5f8a962dfa90aa02cd70b8aac3": {
+    "source": "adjustr4.jpeg",
+    "detections": [
+      {
+        "slug": "burned_flooring",
+        "confidence": 0.92,
+        "box": [
+          0.2,
+          0.22,
+          0.78,
+          0.75
+        ],
+        "severity": "moderate"
+      }
+    ]
   }
 }

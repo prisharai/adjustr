@@ -82,6 +82,13 @@ Or with Docker: `docker compose up --build` (stub detector by default;
 
 API docs at http://localhost:8000/docs.
 
+**No backend required for the demo:** if the API is unreachable, the frontend
+automatically runs an in-browser demo engine (a TypeScript port of the stub
+pipeline in `frontend/src/services/localEngine.ts`) — so the static frontend
+alone, deployed to Vercel/Netlify, is a fully working product demo. Reports
+produced this way are labeled *demo mode*; a running backend enables real
+YOLOv5 inference anywhere and Locate Anything on CUDA hosts.
+
 The app opens on a **model picker**: NVIDIA Locate Anything 3B (requires a
 CUDA GPU — falls back to a clearly-labeled demo mode without one; see
 [docs/GPU_SETUP.md](docs/GPU_SETUP.md)) or YOLOv5 (real inference on any

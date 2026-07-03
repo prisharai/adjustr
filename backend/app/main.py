@@ -33,11 +33,14 @@ def _apply_light_migrations() -> None:
     if "assessments" not in inspector.get_table_names():
         return
     columns = {c["name"] for c in inspector.get_columns("assessments")}
-    if "requested_model" not in columns:
-        with engine.begin() as conn:
-            conn.execute(
-                text("ALTER TABLE assessments ADD COLUMN requested_model VARCHAR(50)")
-            )
+    added = {
+        "requested_model": "VARCHAR(50)",
+        "processed_images": "INTEGER DEFAULT 0",
+    }
+    for name, ddl in added.items():
+        if name not in columns:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE assessments ADD COLUMN {name} {ddl}"))
 
 
 app = FastAPI(

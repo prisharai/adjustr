@@ -42,3 +42,10 @@ def test_requested_model_persisted(client):
     created = _upload(client, model="stub").json()
     body = client.get(f"/api/assessments/{created['id']}").json()
     assert body["requested_model"] == "stub"
+
+
+def test_yolo_report_explains_closed_set_limitation(client):
+    created = _upload(client, model="yolov5").json()
+    report = client.get(f"/api/assessments/{created['id']}").json()["report"]
+    assert report["meta"]["mode"] == "real"
+    assert any("closed-set" in n for n in report.get("notes", []))

@@ -58,7 +58,11 @@ class StubDetector(Detector):
                     box=BoundingBox(fx1 * width, fy1 * height, fx2 * width, fy2 * height),
                     image_width=width,
                     image_height=height,
-                    metadata={"model": "stub-curated", "source": entry["source"]},
+                    metadata={
+                        "model": "stub-curated",
+                        "source": entry["source"],
+                        "severity": det.get("severity"),
+                    },
                 )
             )
         return detections

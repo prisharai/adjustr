@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import Link from "next/link";
@@ -53,6 +53,9 @@ export default function ResultsPage() {
   const { id } = router.query;
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [etaSeconds, setEtaSeconds] = useState<number | null>(null);
+  // when we first observed inference producing output, for the ETA estimate
+  const progressStart = useRef<{ t: number; processed: number } | null>(null);
 
   useEffect(() => {
     if (typeof id !== "string") return;
@@ -62,8 +65,25 @@ export default function ResultsPage() {
         const data = await getAssessment(id);
         if (cancelled) return;
         setAssessment(data);
+        const processed = data.processed_images ?? 0;
+        if (data.status === "processing" && processed > 0) {
+          if (!progressStart.current) {
+            progressStart.current = { t: Date.now(), processed };
+          }
+          const base = progressStart.current;
+          const done = processed - base.processed;
+          if (done > 0) {
+            const perImage = (Date.now() - base.t) / done;
+            setEtaSeconds(
+              Math.ceil(((data.images.length - processed) * perImage) / 1000)
+            );
+          } else if (processed > 0) {
+            // first poll already had progress; assume steady default rate
+            setEtaSeconds(data.images.length - processed || null);
+          }
+        }
         if (data.status === "pending" || data.status === "processing") {
-          setTimeout(poll, 2000);
+          setTimeout(poll, 1000);
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load");
@@ -116,10 +136,12 @@ export default function ResultsPage() {
 
       {report?.meta?.mode === "demo" && (
         <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
-          <strong>Demo mode.</strong> No NVIDIA CUDA GPU was available, so
-          Locate Anything did not actually run: the five bundled sample photos
-          return verified findings, but any other image gets placeholder
-          output — not real analysis. See the{" "}
+          <strong>Demo mode.</strong>{" "}
+          {report.meta.detector_backend === "browser-demo"
+            ? "No backend was reachable, so this analysis ran in the browser's demo engine: "
+            : "No NVIDIA CUDA GPU was available, so the model did not actually run: "}
+          the five bundled sample photos return verified findings, but any
+          other image gets placeholder output — not real analysis. See the{" "}
           <Link href="/gpu-guide" className="font-medium text-blue-700 hover:underline">
             GPU setup guide
           </Link>{" "}
@@ -130,10 +152,35 @@ export default function ResultsPage() {
       {error && <p className="mt-6 text-red-600">{error}</p>}
 
       {!error && !report && assessment?.status !== "failed" && (
-        <p className="mt-6 animate-pulse text-gray-600">
-          Analyzing {assessment?.images.length ?? ""} image
-          {assessment?.images.length === 1 ? "" : "s"}…
-        </p>
+        <div className="mt-6">
+          <p className="text-gray-600">
+            {(assessment?.processed_images ?? 0) === 0
+              ? "Loading model and starting analysis…"
+              : `Analyzing image ${Math.min(
+                  (assessment?.processed_images ?? 0) + 1,
+                  assessment?.images.length ?? 1
+                )} of ${assessment?.images.length}`}
+            {etaSeconds !== null && etaSeconds > 0 && (
+              <span className="text-gray-400"> · ~{etaSeconds}s remaining</span>
+            )}
+          </p>
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+            <div
+              className="h-full rounded-full bg-blue-600 transition-all duration-700"
+              style={{
+                width: `${
+                  assessment?.images.length
+                    ? Math.max(
+                        4,
+                        (100 * (assessment.processed_images ?? 0)) /
+                          assessment.images.length
+                      )
+                    : 4
+                }%`,
+              }}
+            />
+          </div>
+        </div>
       )}
 
       {assessment?.status === "failed" && (
@@ -164,8 +211,18 @@ export default function ResultsPage() {
             </p>
           </section>
 
+          {report.notes && report.notes.length > 0 && (
+            <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+              {report.notes.map((n) => (
+                <p key={n} className="mt-1 first:mt-0">
+                  {n}
+                </p>
+              ))}
+            </div>
+          )}
+
           <section className="mt-6 space-y-4">
-            {report.findings.length === 0 && (
+            {report.findings.length === 0 && !report.notes && (
               <p className="text-gray-600">No damage detected in these images.</p>
             )}
             {report.findings.map((f) => (

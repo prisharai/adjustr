@@ -38,6 +38,7 @@ class Finding:
     severity: Severity
     confidence: float
     evidence: list[Evidence] = field(default_factory=list)
+    severity_overrides: list[Severity | None] = field(default_factory=list)
 
     @property
     def occurrence_count(self) -> int:
@@ -111,6 +112,10 @@ def build_assessment(
                 damage_type.slug,
                 Finding(damage_type=damage_type, severity=Severity.MINOR, confidence=0.0),
             )
+            raw_override = det.metadata.get("severity")
+            finding.severity_overrides.append(
+                Severity(raw_override) if raw_override else None
+            )
             finding.evidence.append(
                 Evidence(
                     image_index=image_index,
@@ -122,9 +127,15 @@ def build_assessment(
             )
 
     for finding in findings_by_slug.values():
-        finding.severity = _score_severity(
-            [e.area_fraction for e in finding.evidence], finding.occurrence_count
-        )
+        # Hand-verified (curated) detections may carry an explicit severity;
+        # the area heuristic assumes room-scale photos and overrates close-ups.
+        overrides = [s for s in finding.severity_overrides if s is not None]
+        if overrides:
+            finding.severity = max(overrides, key=lambda s: s.rank)
+        else:
+            finding.severity = _score_severity(
+                [e.area_fraction for e in finding.evidence], finding.occurrence_count
+            )
         finding.confidence = mean(e.confidence for e in finding.evidence)
 
     findings = sorted(

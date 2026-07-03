@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import Link from "next/link";
@@ -25,6 +25,15 @@ export default function UploadPage() {
     }
     setModel(selected);
   }, [router]);
+
+  const previews = useMemo(
+    () => files.map((f) => URL.createObjectURL(f)),
+    [files]
+  );
+  useEffect(
+    () => () => previews.forEach((url) => URL.revokeObjectURL(url)),
+    [previews]
+  );
 
   const addFiles = useCallback((incoming: FileList | null) => {
     if (!incoming) return;
@@ -101,19 +110,28 @@ export default function UploadPage() {
       </button>
 
       {files.length > 0 && (
-        <ul className="mt-4 space-y-1 text-sm">
+        <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
           {files.map((f, i) => (
-            <li key={i} className="flex justify-between">
-              <span className="truncate">{f.name}</span>
+            <figure key={i} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previews[i]}
+                alt={f.name}
+                className="h-24 w-full rounded-md object-cover"
+              />
               <button
-                className="ml-2 text-gray-400 hover:text-red-600"
+                aria-label={`Remove ${f.name}`}
+                className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white hover:bg-red-600"
                 onClick={() => setFiles(files.filter((_, j) => j !== i))}
               >
-                remove
+                ×
               </button>
-            </li>
+              <figcaption className="mt-1 truncate text-xs text-gray-500">
+                {f.name}
+              </figcaption>
+            </figure>
           ))}
-        </ul>
+        </div>
       )}
 
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
