@@ -1,18 +1,12 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Copy application files
 COPY . .
+RUN npm run build
 
-# Expose port
 EXPOSE 3000
-
-# Run in development mode
-CMD ["npm", "run", "dev"]
+CMD ["npm", "start"]

@@ -1,57 +1,26 @@
+# Local stack. The backend defaults to SQLite + the stub detector so the
+# whole system runs on any machine; set DETECTOR_BACKEND=locate_anything on a
+# CUDA host (with `gpus: all`) for real inference.
 services:
-  # PostgreSQL Database
-  postgres:
-    image: postgres:15-alpine
-    container_name: adjustr-postgres
-    environment:
-      POSTGRES_USER: adjustr
-      POSTGRES_PASSWORD: adjustr
-      POSTGRES_DB: adjustr
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U adjustr"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # FastAPI Backend
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: adjustr-backend
+    build: ./backend
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend:/app
-      - backend_uploads:/app/uploads
     environment:
-      - DATABASE_URL=postgresql://adjustr:adjustr@postgres:5432/adjustr
-      - DEBUG=True
-    depends_on:
-      postgres:
-        condition: service_healthy
+      DATABASE_URL: sqlite:////app/data/adjustr.db
+      DETECTOR_BACKEND: ${DETECTOR_BACKEND:-stub}
+      DEVICE: ${DEVICE:-auto}
+    volumes:
+      - backend_data:/app/data
 
-  # Next.js Frontend
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: adjustr-frontend
+    build: ./frontend
     ports:
       - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      NEXT_PUBLIC_API_URL: http://localhost:8000
     depends_on:
       - backend
 
 volumes:
-  postgres_data:
-  backend_uploads:
+  backend_data:

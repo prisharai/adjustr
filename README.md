@@ -1,266 +1,120 @@
 # AdjustR
 
-**Turn photos into instant damage insights**
+AI property damage assessment. Upload a batch of property photos and get a
+structured, adjuster-style damage report: findings by peril and building
+component, four-level severity, image-level evidence, repair-cost ranges, and
+recommended next steps.
 
-AdjustR is an AI-powered property damage assessment tool designed to streamline the insurance claims process. Upload property damage photos or videos and receive structured, reliable damage assessments with cost estimates in minutes.
+**Backend-focused project.** The interesting parts are the inference pipeline,
+the assessment engine, and the benchmark; the frontend is intentionally a
+minimal two-page client.
 
-## Features
+## How it works
 
-- **Instant Upload**: Upload damage photos or videos (MP4, MOV, JPG, PNG)
-- **AI-Powered Detection**: YOLOv8-based damage detection and classification
-- **Cost Estimation**: Automatic repair cost estimation by damage type
-- **Professional Reports**: Download structured PDF reports for insurance claims
-- **Fast Processing**: Analysis completed in under 10 seconds
-
-## Tech Stack
-
-- **Frontend**: Next.js 14 + TypeScript + TailwindCSS
-- **Backend**: FastAPI (Python 3.11)
-- **Database**: PostgreSQL 15
-- **ML**: YOLOv8 (Ultralytics), OpenCV
-- **Storage**: AWS S3 (optional for production)
-- **Infrastructure**: Docker + Docker Compose
-
-## Prerequisites
-
-- Docker Desktop installed
-- 16GB+ RAM recommended (for ML models)
-- Stable internet connection
-
-## Quick Start
-
-### 1. Clone the Repository
-
-```bash
-git clone <repository-url>
-cd AdjustR-1
+```
+POST /api/assessments (multipart, 1-15 images)
+        │  validate + persist images, 202 Accepted
+        ▼
+background pipeline
+        │  NVIDIA LocateAnything-3B — open-vocabulary grounding:
+        │  each damage type in the taxonomy is a natural-language query
+        │  ("missing, cracked, curled, or lifted roof shingles", ...)
+        ▼
+assessment engine (ml/assessment)
+        │  merge detections across images into findings, score severity
+        │  from extent + frequency, attach cost ranges and next steps
+        ▼
+GET /api/assessments/{id} → structured JSON report
 ```
 
-### 2. Start with Docker Compose
+### Why LocateAnything instead of YOLO
 
-```bash
-# Start all services
-docker-compose up --build
+The previous version ran a COCO-pretrained YOLOv8 and heuristically mapped
+generic object classes onto damage types — it could not actually represent
+damage concepts. [LocateAnything-3B](https://huggingface.co/nvidia/LocateAnything-3B)
+is a vision-language grounding model: it localizes anything you can describe
+in natural language, so the damage taxonomy *is* the query set.
+`backend/benchmarks/` contains a reproducible pipeline (mAP@0.5, recall,
+latency, per-class charts) quantifying the difference on public
+damage-detection datasets — see [benchmarks/README.md](backend/benchmarks/README.md).
 
-# Or run in detached mode
-docker-compose up -d
+### Architecture
+
+```
+backend/
+  app/                  FastAPI application
+    routers/            HTTP endpoints
+    services/           storage (validated uploads), pipeline (background inference)
+    models.py           SQLAlchemy 2.0 ORM (Assessment, PropertyImage)
+    config.py           typed settings (pydantic-settings)
+  ml/
+    detectors/          Detector interface + LocateAnything / YOLOv8 / stub backends
+    assessment/         damage taxonomy, severity scoring, report builder
+  benchmarks/           dataset-agnostic COCO eval + charts
+  tests/                pytest suite (runs against the stub backend, no GPU)
 ```
 
-This will start:
-- PostgreSQL database on port 5432
-- Backend API on http://localhost:8000
-- Frontend web app on http://localhost:3000
+Key decisions:
+- **Pluggable detectors** (`DETECTOR_BACKEND=locate_anything|yolov8|stub`):
+  the deterministic stub lets the full pipeline run in CI and on GPU-less
+  machines; LocateAnything needs an NVIDIA GPU (~7 GB VRAM, bfloat16).
+- **SQLite by default, Postgres via `DATABASE_URL`** — zero-setup local runs.
+- **Taxonomy as single source of truth** (`ml/assessment/taxonomy.py`): each
+  damage type carries its grounding query, peril, affected component,
+  severity-dependent cost ranges, and next steps.
 
-### 3. Access the Application
-
-- **Frontend**: http://localhost:3000
-- **Backend API Docs**: http://localhost:8000/docs
-- **Health Check**: http://localhost:8000/health
-
-## Development Setup
-
-### Backend Development
+## Quick start
 
 ```bash
+# Backend (Python 3.11+)
 cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+DETECTOR_BACKEND=stub uvicorn app.main:app --reload   # stub: no GPU needed
 
-# Copy environment file
-cp .env.example .env
-
-# Run backend (requires PostgreSQL running)
-uvicorn app.main:app --reload
-```
-
-### Frontend Development
-
-```bash
+# Frontend
 cd frontend
-
-# Install dependencies
-npm install
-
-# Run development server
-npm run dev
+npm install && npm run dev                             # http://localhost:3000
 ```
 
-## Project Structure
+Or with Docker: `docker compose up --build` (stub detector by default;
+`DETECTOR_BACKEND=locate_anything docker compose up` on a CUDA host).
 
-```
-AdjustR-1/
-├── backend/
-│   ├── app/
-│   │   ├── main.py           # FastAPI application
-│   │   ├── config.py         # Configuration
-│   │   ├── database.py       # Database connection
-│   │   ├── models.py         # SQLAlchemy models
-│   │   ├── schemas.py        # Pydantic schemas
-│   │   └── routers/          # API endpoints
-│   ├── ml/                   # ML modules
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── pages/            # Next.js pages
-│   │   ├── components/       # React components
-│   │   ├── services/         # API service
-│   │   └── styles/           # CSS styles
-│   ├── package.json
-│   └── Dockerfile
-├── docker-compose.yml
-├── projectplan.md            # Detailed implementation plan
-└── README.md
-```
+API docs at http://localhost:8000/docs.
 
-## API Endpoints
+## Tests
 
-| Method | Endpoint | Description | Status |
-|--------|----------|-------------|--------|
-| GET | `/health` | Health check | ✅ Done |
-| POST | `/api/upload` | Upload video/image | ✅ Done |
-| GET | `/api/upload/status/{video_id}` | Get upload status | ✅ Done |
-| DELETE | `/api/upload/{video_id}` | Delete upload | ✅ Done |
-| POST | `/api/analyze/{video_id}` | Analyze damage | 📅 Day 6 |
-| GET | `/api/results/{video_id}` | Get analysis results | 📅 Day 7 |
-| POST | `/api/report/{video_id}` | Generate PDF report | 📅 Day 11 |
-| GET | `/api/report/{video_id}/download` | Download PDF | 📅 Day 11 |
-
-## Database Schema
-
-### Videos Table
-- `id`: Primary key
-- `filename`: Original filename
-- `s3_url`: Storage URL
-- `upload_timestamp`: Upload time
-- `status`: Processing status
-- `file_size`: File size in bytes
-- `duration`: Video duration
-- `frame_count`: Number of frames
-
-### Inferences Table
-- `id`: Primary key
-- `video_id`: Foreign key to videos
-- `frame_number`: Frame index
-- `damage_type`: Type of damage detected
-- `severity`: low/medium/high
-- `confidence`: Detection confidence score
-- `bounding_box`: Detection coordinates
-
-### Reports Table
-- `id`: Primary key
-- `video_id`: Foreign key to videos
-- `total_estimated_cost`: Total repair cost
-- `damage_summary`: JSON summary
-- `pdf_url`: Report PDF URL
-- `generated_at`: Generation timestamp
-
-## Environment Variables
-
-Create a `.env` file in the backend directory:
-
-```env
-# Application
-APP_NAME=AdjustR
-DEBUG=True
-
-# Database
-DATABASE_URL=postgresql://adjustr:adjustr@postgres:5432/adjustr
-
-# AWS S3 (Optional)
-AWS_ACCESS_KEY_ID=your_access_key
-AWS_SECRET_ACCESS_KEY=your_secret_key
-AWS_REGION=us-east-1
-S3_BUCKET_NAME=adjustr-uploads-dev
-
-# ML Model
-YOLO_MODEL_PATH=yolov8n.pt
-KEYFRAME_INTERVAL=2.0
-```
-
-## Testing
-
-### Backend Tests
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 pytest
 ```
 
-### Frontend Tests
-```bash
-cd frontend
-npm test
+## Example report (excerpt)
+
+```json
+{
+  "summary": {
+    "overall_severity": "major",
+    "total_estimated_cost_usd": { "low": 2700, "high": 9600 },
+    "perils_identified": ["water", "wind_storm"],
+    "components_affected": ["drywall_ceiling", "roofing"],
+    "images_analyzed": 10
+  },
+  "findings": [
+    {
+      "damage_type": "roof_shingle_damage",
+      "severity": "major",
+      "occurrences": 4,
+      "estimated_cost_usd": { "low": 2000, "high": 8000 },
+      "evidence": [{ "image_filename": "roof_2.jpg", "bounding_box": { "x1": 120, "y1": 88, "x2": 640, "y2": 410 }, "confidence": 0.8 }],
+      "next_steps": ["Tarp exposed decking to prevent interior water intrusion"]
+    }
+  ]
+}
 ```
 
-### Manual Testing
-1. Visit http://localhost:3000
-2. Upload a test image or video
-3. Wait for analysis to complete
-4. View results and download report
+## License note
 
-## Deployment
-
-See [projectplan.md](projectplan.md) for detailed deployment instructions.
-
-### Production Checklist
-- [ ] Set up AWS S3 bucket
-- [ ] Configure PostgreSQL (RDS or managed)
-- [ ] Set up EC2 instance
-- [ ] Configure SSL certificate
-- [ ] Set environment variables
-- [ ] Build Docker images
-- [ ] Deploy with docker-compose
-
-## Project Status
-
-**Current Progress**: 36% (Day 5/14)
-**Week 1**: 71% (5/7 days)
-
-### Completed Features
-- ✅ Day 1: Project setup, Docker, database models
-- ✅ Day 2: Database initialization, S3 utilities, Alembic
-- ✅ Day 3: File upload API with drag-and-drop UI
-- ✅ Day 4: Video processing & keyframe extraction with OpenCV
-- ✅ Day 5: YOLOv8 damage detection & cost estimation
-
-### In Progress
-- 🔄 Day 6: Damage detection pipeline integration
-
-## Roadmap
-
-### Current (MVP)
-- ✅ Video/image upload (Day 3)
-- ⏳ Video processing (Day 4)
-- ⏳ Damage detection with YOLOv8 (Days 5-6)
-- ⏳ Cost estimation (Day 6)
-- ⏳ Results dashboard (Days 9-10)
-- ⏳ PDF report generation (Days 11-12)
-
-### Phase 2 (Weeks 3-4)
-- User authentication
-- Save and manage assessments
-- Improved ML accuracy
-- Mobile responsiveness
-
-### Phase 3 (Month 2+)
-- User annotations
-- Custom damage types
-- Export to insurance forms
-- Mobile app
-
-## Contributing
-
-This is currently a solo project. Contributions welcome after MVP launch.
-
-## License
-
-Proprietary - All rights reserved
-
-## Support
-
-For issues or questions, contact the development team.
+LocateAnything-3B is released under an NVIDIA non-commercial license; this
+project uses it for research/portfolio purposes.
