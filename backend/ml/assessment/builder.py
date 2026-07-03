@@ -84,12 +84,15 @@ def _score_severity(area_fractions: Sequence[float], count: int) -> Severity:
 
 def build_assessment(
     detections_per_image: Sequence[tuple[str, Sequence[RawDetection]]],
+    detector_name: str = "unknown",
 ) -> dict:
     """Build the structured assessment report.
 
     Args:
         detections_per_image: ordered ``(filename, detections)`` pairs, one
             per uploaded image.
+        detector_name: backend that produced the detections; surfaced in the
+            report so clients can flag non-production backends (stub).
     """
     findings_by_slug: dict[str, Finding] = {}
 
@@ -137,6 +140,7 @@ def build_assessment(
                 next_steps.append(step)
 
     return {
+        "meta": {"detector_backend": detector_name},
         "summary": {
             "overall_severity": overall.value if overall else "none",
             "total_estimated_cost_usd": {"low": total_low, "high": total_high},

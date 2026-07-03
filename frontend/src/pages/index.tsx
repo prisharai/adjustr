@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
-import { createAssessment } from "@/services/api";
+import { createAssessment, loadDemoImages } from "@/services/api";
 
 export default function UploadPage() {
   const router = useRouter();
@@ -14,6 +14,15 @@ export default function UploadPage() {
     setFiles((prev) => [...prev, ...Array.from(incoming)].slice(0, 15));
     setError(null);
   }, []);
+
+  const loadDemo = async () => {
+    setError(null);
+    try {
+      setFiles(await loadDemoImages());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load demo images");
+    }
+  };
 
   const submit = async () => {
     if (files.length === 0) return;
@@ -55,6 +64,14 @@ export default function UploadPage() {
           onChange={(e) => addFiles(e.target.files)}
         />
       </label>
+
+      <button
+        className="mt-3 w-full rounded-md border border-gray-300 py-2 text-sm text-gray-700 hover:bg-gray-50"
+        onClick={loadDemo}
+        type="button"
+      >
+        Try it with 5 sample damage photos
+      </button>
 
       {files.length > 0 && (
         <ul className="mt-4 space-y-1 text-sm">

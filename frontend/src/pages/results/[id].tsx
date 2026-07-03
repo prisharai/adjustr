@@ -82,10 +82,31 @@ export default function ResultsPage() {
       <Head>
         <title>Assessment #{String(id ?? "")} — AdjustR</title>
       </Head>
-      <Link href="/" className="text-sm text-blue-600 hover:underline">
-        ← New assessment
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold">Assessment #{String(id ?? "")}</h1>
+      <div className="flex items-center justify-between print:hidden">
+        <Link href="/" className="text-sm text-blue-600 hover:underline">
+          ← New assessment
+        </Link>
+        {report && (
+          <button
+            onClick={() => window.print()}
+            className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+          >
+            Download PDF
+          </button>
+        )}
+      </div>
+      <h1 className="mt-2 text-3xl font-semibold">Assessment #{String(id ?? "")}</h1>
+
+      {report?.meta?.detector_backend === "stub" && (
+        <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
+          <strong>Demo detector.</strong> This server is running without a GPU,
+          so results come from the built-in demo backend: the five bundled
+          sample photos produce verified findings, but any other image gets
+          placeholder output — not real analysis. For real inference run the
+          backend with <code>DETECTOR_BACKEND=locate_anything</code> on an
+          NVIDIA GPU.
+        </div>
+      )}
 
       {error && <p className="mt-6 text-red-600">{error}</p>}
 

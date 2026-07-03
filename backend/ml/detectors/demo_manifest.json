@@ -1,0 +1,87 @@
+{
+  "33c0f7cb922369f28069555921d8a86b857ffa8ff777d2db211c54a5017a3116": {
+    "source": "demo_water_ceiling.jpg",
+    "detections": [
+      {
+        "slug": "water_stain",
+        "confidence": 0.94,
+        "box": [
+          0.33,
+          0.13,
+          0.77,
+          0.55
+        ]
+      }
+    ]
+  },
+  "b54de930f43332793d6ab2487d4610bc43b749ffcd90fb1e051f1289e2a836f9": {
+    "source": "demo_mold.jpg",
+    "detections": [
+      {
+        "slug": "mold_growth",
+        "confidence": 0.92,
+        "box": [
+          0.0,
+          0.0,
+          0.3,
+          0.68
+        ]
+      }
+    ]
+  },
+  "8c3f158e8e5b82ad274fc09ae1a92466454a09bed19ea0eaeee9dcab947febd8": {
+    "source": "demo_wall_crack.jpg",
+    "detections": [
+      {
+        "slug": "wall_crack",
+        "confidence": 0.9,
+        "box": [
+          0.6,
+          0.07,
+          0.72,
+          0.95
+        ]
+      }
+    ]
+  },
+  "85cd57d46263d3aba905a6e2f6ce5cc84602fe0f9b2be6f4fe2bd53f447b18c3": {
+    "source": "demo_roof_shingles.jpg",
+    "detections": [
+      {
+        "slug": "roof_shingle_damage",
+        "confidence": 0.95,
+        "box": [
+          0.1,
+          0.2,
+          0.9,
+          0.85
+        ]
+      }
+    ]
+  },
+  "ec4f0bf578f305329d0daeddba8238708c0a8d7a1fb434f887e190bb5a15a7f0": {
+    "source": "demo_broken_window.jpg",
+    "detections": [
+      {
+        "slug": "broken_window",
+        "confidence": 0.91,
+        "box": [
+          0.25,
+          0.17,
+          0.75,
+          0.6
+        ]
+      },
+      {
+        "slug": "peeling_paint",
+        "confidence": 0.88,
+        "box": [
+          0.02,
+          0.05,
+          0.2,
+          0.55
+        ]
+      }
+    ]
+  }
+}

@@ -58,7 +58,7 @@ def run_assessment(assessment_id: int) -> None:
                 for img in assessment.images
             ]
 
-        assessment.report = build_assessment(per_image)
+        assessment.report = build_assessment(per_image, detector_name=detector.name)
         assessment.status = AssessmentStatus.COMPLETED
         assessment.completed_at = datetime.now(timezone.utc)
         db.commit()
