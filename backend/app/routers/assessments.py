@@ -82,6 +82,9 @@ def get_assessment(assessment_id: int, db: Session = Depends(get_db)) -> Assessm
     "/{assessment_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    # explicit: `from __future__ import annotations` turns `-> None` into a
+    # truthy string that FastAPI would otherwise treat as a response model
+    response_model=None,
 )
 def delete_assessment(assessment_id: int, db: Session = Depends(get_db)) -> None:
     assessment = db.get(Assessment, assessment_id)
