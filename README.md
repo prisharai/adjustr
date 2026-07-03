@@ -264,7 +264,3 @@ Proprietary - All rights reserved
 ## Support
 
 For issues or questions, contact the development team.
-
----
-
-**Built with Claude Code**
