@@ -35,12 +35,12 @@ echo ""
 
 # Get test selection
 if [ -z "$1" ]; then
-    echo "Usage: ./run_tests.sh [test_name|all]"
+    echo "Usage: ./scripts/run_backend_test_suite.sh [test_name|all]"
     echo ""
     echo "Examples:"
-    echo "  ./run_tests.sh all              # Run all tests"
-    echo "  ./run_tests.sh test_upload      # Run upload tests only"
-    echo "  ./run_tests.sh test_results_api # Run results API tests"
+    echo "  ./scripts/run_backend_test_suite.sh all              # Run all tests"
+    echo "  ./scripts/run_backend_test_suite.sh test_upload      # Run upload tests only"
+    echo "  ./scripts/run_backend_test_suite.sh test_results_api # Run results API tests"
     echo ""
     exit 0
 fi

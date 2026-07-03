@@ -148,7 +148,7 @@ Run the test suite:
 
 ```bash
 # From project root
-./test_detection.sh
+./scripts/test_damage_detection_model.sh
 
 # Or directly
 cd backend
