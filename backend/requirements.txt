@@ -12,8 +12,8 @@ psycopg2-binary==2.9.10
 boto3==1.35.90
 
 # ML inference
-torch>=2.4
-torchvision>=0.19
+torch>=2.2  # >=2.4 recommended on CUDA hosts; 2.2 is the last Intel-mac wheel
+torchvision>=0.17
 transformers==4.57.1
 pillow>=10.4
 numpy>=1.26,<2.0

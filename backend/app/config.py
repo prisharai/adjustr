@@ -1,31 +1,38 @@
-from pydantic_settings import BaseSettings
-from typing import Optional
+"""Typed application settings, overridable via environment / .env."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Application
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     app_name: str = "AdjustR"
-    debug: bool = True
+    debug: bool = False
+    cors_origins: list[str] = ["http://localhost:3000"]
 
-    # Database
-    database_url: str = "postgresql://adjustr:adjustr@postgres:5432/adjustr"
+    # SQLite by default for zero-setup local runs; point at Postgres in prod.
+    database_url: str = "sqlite:///./data/adjustr.db"
 
-    # AWS S3
-    aws_access_key_id: Optional[str] = None
-    aws_secret_access_key: Optional[str] = None
-    aws_region: str = "us-east-1"
-    s3_bucket_name: str = "adjustr-uploads-dev"
+    # Uploads
+    upload_dir: Path = Path("./data/uploads")
+    max_file_size: int = 20 * 1024 * 1024  # per image
+    max_images_per_assessment: int = 15
+    allowed_extensions: frozenset[str] = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 
-    # File Upload
-    max_file_size: int = 100 * 1024 * 1024  # 100MB
-    allowed_extensions: list = [".mp4", ".mov", ".jpg", ".jpeg", ".png"]
+    # Inference
+    detector_backend: Literal["locate_anything", "yolov8", "stub"] = "locate_anything"
+    locate_anything_model_id: str = "nvidia/LocateAnything-3B"
+    device: str = "auto"  # auto | cuda | mps | cpu
 
-    # ML Model
-    yolo_model_path: str = "yolov8n.pt"
-    keyframe_interval: float = 2.0  # Extract frame every 2 seconds
-
-    class Config:
-        env_file = ".env"
+    @property
+    def sqlalchemy_connect_args(self) -> dict:
+        if self.database_url.startswith("sqlite"):
+            return {"check_same_thread": False}
+        return {}
 
 
 settings = Settings()

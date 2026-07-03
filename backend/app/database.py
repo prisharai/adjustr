@@ -1,20 +1,29 @@
+from __future__ import annotations
+
+from collections.abc import Generator
+from pathlib import Path
+
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
 from app.config import settings
 
-# Create database engine
-engine = create_engine(settings.database_url)
+if settings.database_url.startswith("sqlite:///"):
+    Path(settings.database_url.removeprefix("sqlite:///")).parent.mkdir(
+        parents=True, exist_ok=True
+    )
 
-# Create SessionLocal class
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+engine = create_engine(
+    settings.database_url, connect_args=settings.sqlalchemy_connect_args
+)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
-# Create Base class for models
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
 
 
-# Dependency to get DB session
-def get_db():
+def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db

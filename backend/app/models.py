@@ -1,52 +1,54 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, DECIMAL, JSON
-from sqlalchemy.sql import func
-from sqlalchemy.orm import relationship
+"""ORM models: an Assessment owns uploaded Images; the finished report is
+stored denormalized as JSON on the assessment (it is produced and consumed
+whole; per-detection evidence lives inside it)."""
+from __future__ import annotations
+
+import enum
+from datetime import datetime
+
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.database import Base
 
 
-class Video(Base):
-    __tablename__ = "videos"
-
-    id = Column(Integer, primary_key=True, index=True)
-    filename = Column(String(255), nullable=False)
-    s3_url = Column(String(500), nullable=False)
-    upload_timestamp = Column(DateTime(timezone=True), server_default=func.now())
-    status = Column(String(50), default="uploaded")
-    file_size = Column(Integer)
-    duration = Column(Float, nullable=True)
-    frame_count = Column(Integer, nullable=True)
-
-    # Relationships
-    inferences = relationship("Inference", back_populates="video", cascade="all, delete-orphan")
-    report = relationship("Report", back_populates="video", uselist=False, cascade="all, delete-orphan")
+class AssessmentStatus(str, enum.Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
 
 
-class Inference(Base):
-    __tablename__ = "inferences"
+class Assessment(Base):
+    __tablename__ = "assessments"
 
-    id = Column(Integer, primary_key=True, index=True)
-    video_id = Column(Integer, ForeignKey("videos.id", ondelete="CASCADE"), nullable=False, index=True)
-    frame_number = Column(Integer)
-    frame_url = Column(String(500))
-    damage_type = Column(String(100), index=True)
-    severity = Column(String(50))
-    confidence = Column(Float)
-    bounding_box = Column(JSON)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    id: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[AssessmentStatus] = mapped_column(
+        Enum(AssessmentStatus), default=AssessmentStatus.PENDING, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(String(500))
+    report: Mapped[dict | None] = mapped_column(JSON)
 
-    # Relationship
-    video = relationship("Video", back_populates="inferences")
+    images: Mapped[list["PropertyImage"]] = relationship(
+        back_populates="assessment",
+        cascade="all, delete-orphan",
+        order_by="PropertyImage.id",
+    )
 
 
-class Report(Base):
-    __tablename__ = "reports"
+class PropertyImage(Base):
+    __tablename__ = "property_images"
 
-    id = Column(Integer, primary_key=True, index=True)
-    video_id = Column(Integer, ForeignKey("videos.id", ondelete="CASCADE"), unique=True, nullable=False)
-    total_estimated_cost = Column(DECIMAL(10, 2))
-    damage_summary = Column(JSON)
-    pdf_url = Column(String(500))
-    generated_at = Column(DateTime(timezone=True), server_default=func.now())
+    id: Mapped[int] = mapped_column(primary_key=True)
+    assessment_id: Mapped[int] = mapped_column(
+        ForeignKey("assessments.id", ondelete="CASCADE"), index=True
+    )
+    filename: Mapped[str] = mapped_column(String(255))
+    stored_path: Mapped[str] = mapped_column(String(500))
+    file_size: Mapped[int] = mapped_column(Integer)
 
-    # Relationship
-    video = relationship("Video", back_populates="report")
+    assessment: Mapped[Assessment] = relationship(back_populates="images")

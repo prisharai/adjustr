@@ -1,87 +1,42 @@
-from pydantic import BaseModel
-from typing import Optional, List, Dict
+"""API response schemas (pydantic v2)."""
+from __future__ import annotations
+
 from datetime import datetime
 
+from pydantic import BaseModel, ConfigDict
 
-# Upload Schemas
-class UploadResponse(BaseModel):
-    video_id: int
-    filename: str
-    s3_url: str
-    status: str
-    message: str
-
-    class Config:
-        from_attributes = True
+from app.models import AssessmentStatus
 
 
-# Video Schemas
-class VideoBase(BaseModel):
-    filename: str
+class ImageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
-
-class VideoMetadata(VideoBase):
     id: int
-    s3_url: str
-    upload_timestamp: datetime
-    status: str
-    file_size: Optional[int]
-    duration: Optional[float]
-    frame_count: Optional[int]
-
-    class Config:
-        from_attributes = True
+    filename: str
+    file_size: int
 
 
-# Inference Schemas
-class InferenceBase(BaseModel):
-    frame_number: int
-    damage_type: str
-    severity: str
-    confidence: float
+class AssessmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
-
-class InferenceDetail(InferenceBase):
     id: int
-    video_id: int
-    frame_url: Optional[str]
-    bounding_box: Optional[Dict]
+    status: AssessmentStatus
     created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-
-# Analysis Schemas
-class AnalysisResponse(BaseModel):
-    video_id: int
-    total_damages: int
-    estimated_cost: float
-    damages: List[InferenceDetail]
-    processing_time: float
-    message: Optional[str] = None
-
-    class Config:
-        from_attributes = True
+    completed_at: datetime | None
+    error: str | None
+    images: list[ImageOut]
+    report: dict | None
 
 
-# Results Schemas
-class ResultsResponse(BaseModel):
-    video: VideoMetadata
-    inferences: List[InferenceDetail]
-    total_estimated_cost: Optional[float]
-    damage_summary: Optional[Dict]
-
-    class Config:
-        from_attributes = True
+class AssessmentCreated(BaseModel):
+    id: int
+    status: AssessmentStatus
+    image_count: int
 
 
-# Report Schemas
-class ReportResponse(BaseModel):
-    report_id: int
-    video_id: int
-    pdf_url: str
-    generated_at: datetime
+class AssessmentListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
-    class Config:
-        from_attributes = True
+    id: int
+    status: AssessmentStatus
+    created_at: datetime
