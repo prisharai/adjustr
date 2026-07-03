@@ -1,17 +1,21 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-sqlalchemy==2.0.23
-psycopg2-binary==2.9.9
-alembic==1.13.1
-python-multipart==0.0.6
-boto3==1.29.7
-opencv-python==4.8.1.78
-ultralytics==8.0.220
-torch==2.1.1
-torchvision==0.16.1
-pillow==10.1.0
-weasyprint==60.1
-python-dotenv==1.0.0
-pydantic==2.5.0
-pydantic-settings==2.1.0
-httpx==0.25.2
+# Core API
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+sqlalchemy==2.0.36
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-dotenv==1.0.1
+
+# Optional production database / storage (SQLite + local disk by default)
+psycopg2-binary==2.9.10
+boto3==1.35.90
+
+# ML inference
+torch>=2.4
+torchvision>=0.19
+transformers==4.57.1
+pillow>=10.4
+numpy>=1.26,<2.0
+opencv-python-headless>=4.10
+accelerate>=1.0
