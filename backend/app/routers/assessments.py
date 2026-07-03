@@ -4,6 +4,7 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
+    Form,
     HTTPException,
     Response,
     UploadFile,
@@ -17,18 +18,28 @@ from app.database import get_db
 from app.models import Assessment, PropertyImage
 from app.schemas import AssessmentCreated, AssessmentListItem, AssessmentOut
 from app.services import storage
-from app.services.pipeline import run_assessment
+from app.services.pipeline import AVAILABLE_MODELS, model_catalog, run_assessment
 
 router = APIRouter(prefix="/api/assessments", tags=["assessments"])
+models_router = APIRouter(prefix="/api/models", tags=["models"])
+
+
+@models_router.get("")
+def list_models() -> list[dict]:
+    """Model availability for the frontend picker (incl. demo fallback)."""
+    return model_catalog()
 
 
 @router.post("", response_model=AssessmentCreated, status_code=status.HTTP_202_ACCEPTED)
 async def create_assessment(
     files: list[UploadFile],
     background_tasks: BackgroundTasks,
+    model: str = Form("locate_anything"),
     db: Session = Depends(get_db),
 ) -> AssessmentCreated:
     """Upload 1-N property images and queue a damage assessment."""
+    if model not in AVAILABLE_MODELS:
+        raise HTTPException(400, f"Unknown model {model!r}; choose from {AVAILABLE_MODELS}")
     if not files:
         raise HTTPException(400, "At least one image is required")
     if len(files) > settings.max_images_per_assessment:
@@ -36,7 +47,7 @@ async def create_assessment(
             400, f"At most {settings.max_images_per_assessment} images per assessment"
         )
 
-    assessment = Assessment()
+    assessment = Assessment(requested_model=model)
     db.add(assessment)
     db.flush()  # allocate id for the storage directory
 

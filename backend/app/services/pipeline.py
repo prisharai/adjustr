@@ -1,9 +1,12 @@
-"""Inference pipeline: runs the detector over an assessment's images and
-persists the structured report.
+"""Inference pipeline: runs the requested detector over an assessment's
+images and persists the structured report.
 
-Executed as a FastAPI background task. The detector singleton is process-wide
-(model weights load once); inference itself is synchronous and serialized by
-a lock so concurrent uploads queue rather than thrash GPU/CPU memory.
+Model selection is per-assessment. If ``locate_anything`` is requested on a
+host without CUDA, the pipeline degrades to the stub backend instead of
+failing, and the report is labeled ``mode: "demo"`` so clients can make the
+distinction impossible to miss. Detector singletons are cached per backend;
+inference is serialized by a lock so concurrent uploads queue rather than
+thrash GPU/CPU memory.
 """
 from __future__ import annotations
 
@@ -20,23 +23,67 @@ from ml.detectors import Detector, create_detector
 
 logger = logging.getLogger(__name__)
 
-_detector: Detector | None = None
+AVAILABLE_MODELS = ("locate_anything", "yolov5", "stub")
+
+_detectors: dict[str, Detector] = {}
 _detector_lock = threading.Lock()
 _inference_lock = threading.Lock()
 
 
-def get_detector() -> Detector:
-    global _detector
+def cuda_available() -> bool:
+    try:
+        import torch
+
+        return torch.cuda.is_available()
+    except ImportError:
+        return False
+
+
+def resolve_model(requested: str) -> tuple[str, str]:
+    """Map a requested model to ``(actual backend, mode)``.
+
+    mode is ``"real"`` for genuine inference and ``"demo"`` when the request
+    degraded to the stub backend.
+    """
+    if requested == "locate_anything" and not cuda_available():
+        return "stub", "demo"
+    if requested == "stub":
+        return "stub", "demo"
+    return requested, "real"
+
+
+def model_catalog() -> list[dict]:
+    """Availability info for the frontend's model picker."""
+    cuda = cuda_available()
+    return [
+        {
+            "id": "locate_anything",
+            "name": "NVIDIA Locate Anything 3B",
+            "available": cuda,
+            "mode_if_selected": "real" if cuda else "demo",
+            "requires": "NVIDIA CUDA GPU (~7 GB VRAM)",
+        },
+        {
+            "id": "yolov5",
+            "name": "YOLOv5",
+            "available": True,
+            "mode_if_selected": "real",
+            "requires": None,
+        },
+    ]
+
+
+def get_detector(backend: str) -> Detector:
     with _detector_lock:
-        if _detector is None:
+        if backend not in _detectors:
             kwargs = {}
-            if settings.detector_backend == "locate_anything":
+            if backend == "locate_anything":
                 kwargs = {
                     "model_id": settings.locate_anything_model_id,
                     "device": settings.device,
                 }
-            _detector = create_detector(settings.detector_backend, **kwargs)
-        return _detector
+            _detectors[backend] = create_detector(backend, **kwargs)
+        return _detectors[backend]
 
 
 def run_assessment(assessment_id: int) -> None:
@@ -51,14 +98,26 @@ def run_assessment(assessment_id: int) -> None:
         assessment.status = AssessmentStatus.PROCESSING
         db.commit()
 
-        detector = get_detector()
+        requested = assessment.requested_model or settings.detector_backend
+        backend, mode = resolve_model(requested)
+        if backend != requested:
+            logger.info(
+                "Assessment %d: %s unavailable on this host, using %s (%s mode)",
+                assessment_id, requested, backend, mode,
+            )
+        detector = get_detector(backend)
         with _inference_lock:
             per_image = [
                 (img.filename, detector.detect(Path(img.stored_path), ALL_QUERIES))
                 for img in assessment.images
             ]
 
-        assessment.report = build_assessment(per_image, detector_name=detector.name)
+        assessment.report = build_assessment(
+            per_image,
+            detector_name=detector.name,
+            requested_model=requested,
+            mode=mode,
+        )
         assessment.status = AssessmentStatus.COMPLETED
         assessment.completed_at = datetime.now(timezone.utc)
         db.commit()

@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     app_name: str = "AdjustR"
     debug: bool = False
     cors_origins: list[str] = ["http://localhost:3000"]
+    # Local dev is reached as either localhost or 127.0.0.1; a bare
+    # allow-list of one origin breaks the other ("Failed to fetch").
+    cors_origin_regex: str = r"http://(localhost|127\.0\.0\.1)(:\d+)?"
 
     # SQLite by default for zero-setup local runs; point at Postgres in prod.
     database_url: str = "sqlite:///./data/adjustr.db"
@@ -23,8 +26,8 @@ class Settings(BaseSettings):
     max_images_per_assessment: int = 15
     allowed_extensions: frozenset[str] = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 
-    # Inference
-    detector_backend: Literal["locate_anything", "yolov8", "stub"] = "locate_anything"
+    # Inference: default model when a request doesn't specify one
+    detector_backend: Literal["locate_anything", "yolov5", "stub"] = "locate_anything"
     locate_anything_model_id: str = "nvidia/LocateAnything-3B"
     device: str = "auto"  # auto | cuda | mps | cpu
 

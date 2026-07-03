@@ -11,10 +11,13 @@ def create_detector(backend: str, **kwargs) -> Detector:
         from ml.detectors.locate_anything import LocateAnythingDetector
 
         return LocateAnythingDetector(**kwargs)
-    if backend == "yolov8":
+    if backend in ("yolov5", "yolov8"):
         from ml.detectors.yolo import YoloDetector
 
-        return YoloDetector(**kwargs)
+        kwargs.setdefault(
+            "model_path", "yolov5nu.pt" if backend == "yolov5" else "yolov8n.pt"
+        )
+        return YoloDetector(name=backend, **kwargs)
     if backend == "stub":
         from ml.detectors.stub import StubDetector
 

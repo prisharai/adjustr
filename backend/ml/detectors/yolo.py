@@ -18,9 +18,16 @@ logger = logging.getLogger(__name__)
 
 
 class YoloDetector(Detector):
-    name = "yolov8"
+    """Closed-set COCO detector; ``name`` distinguishes the YOLOv5 runtime
+    option from the YOLOv8 benchmark arm (same ultralytics loader)."""
 
-    def __init__(self, model_path: str = "yolov8n.pt", confidence_threshold: float = 0.25):
+    def __init__(
+        self,
+        model_path: str = "yolov8n.pt",
+        confidence_threshold: float = 0.25,
+        name: str = "yolov8",
+    ):
+        self.name = name
         self.model_path = model_path
         self.confidence_threshold = confidence_threshold
 

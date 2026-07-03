@@ -19,8 +19,25 @@ logging.basicConfig(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _apply_light_migrations()
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     yield
+
+
+def _apply_light_migrations() -> None:
+    """create_all doesn't alter existing tables; add columns introduced after
+    the initial schema so local SQLite databases keep working."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if "assessments" not in inspector.get_table_names():
+        return
+    columns = {c["name"] for c in inspector.get_columns("assessments")}
+    if "requested_model" not in columns:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE assessments ADD COLUMN requested_model VARCHAR(50)")
+            )
 
 
 app = FastAPI(
@@ -35,11 +52,13 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 app.include_router(assessments.router)
+app.include_router(assessments.models_router)
 
 
 @app.get("/health", tags=["meta"])

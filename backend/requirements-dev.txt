@@ -4,5 +4,4 @@ pytest-asyncio==0.25.0
 httpx==0.28.1
 
 # Benchmarking
-ultralytics==8.3.55
 matplotlib>=3.9

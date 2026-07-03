@@ -26,8 +26,45 @@ export interface Finding {
   evidence: Evidence[];
 }
 
+export type ModelId = "locate_anything" | "yolov5";
+
+export interface ModelInfo {
+  id: ModelId;
+  name: string;
+  available: boolean;
+  mode_if_selected: "real" | "demo";
+  requires: string | null;
+}
+
+export const MODEL_LABELS: Record<string, string> = {
+  locate_anything: "NVIDIA Locate Anything 3B",
+  yolov5: "YOLOv5",
+};
+
+const MODEL_KEY = "adjustr.model";
+
+export function getSelectedModel(): ModelId | null {
+  if (typeof window === "undefined") return null;
+  const value = sessionStorage.getItem(MODEL_KEY);
+  return value === "locate_anything" || value === "yolov5" ? value : null;
+}
+
+export function setSelectedModel(model: ModelId): void {
+  sessionStorage.setItem(MODEL_KEY, model);
+}
+
+export async function fetchModels(): Promise<ModelInfo[]> {
+  const res = await fetch(`${API_BASE}/api/models`);
+  if (!res.ok) throw new Error(`Could not load models (${res.status})`);
+  return res.json();
+}
+
 export interface Report {
-  meta?: { detector_backend: string };
+  meta?: {
+    detector_backend: string;
+    requested_model: string;
+    mode: "real" | "demo";
+  };
   summary: {
     overall_severity: string;
     total_estimated_cost_usd: CostRange;
@@ -52,9 +89,13 @@ export interface Assessment {
   report: Report | null;
 }
 
-export async function createAssessment(files: File[]): Promise<{ id: number }> {
+export async function createAssessment(
+  files: File[],
+  model: ModelId
+): Promise<{ id: number }> {
   const form = new FormData();
   files.forEach((f) => form.append("files", f));
+  form.append("model", model);
   const res = await fetch(`${API_BASE}/api/assessments`, {
     method: "POST",
     body: form,

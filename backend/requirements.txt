@@ -19,3 +19,4 @@ pillow>=10.4
 numpy>=1.26,<2.0
 opencv-python-headless>=4.10
 accelerate>=1.0
+ultralytics==8.3.55  # YOLOv5 runtime option + benchmark baseline
