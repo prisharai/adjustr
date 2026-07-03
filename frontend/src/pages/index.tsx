@@ -1,166 +1,86 @@
-import Head from 'next/head'
-import { useState } from 'react'
-import { useRouter } from 'next/router'
-import FileUpload from '@/components/FileUpload'
-import { analyzeVideo, pollUntilComplete, checkAnalysisStatus } from '@/services/api'
+import { useCallback, useState } from "react";
+import { useRouter } from "next/router";
+import Head from "next/head";
+import { createAssessment } from "@/services/api";
 
-export default function Home() {
-  const router = useRouter()
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
-  const [statusMessage, setStatusMessage] = useState<string>('')
-  const [isProcessing, setIsProcessing] = useState(false)
+export default function UploadPage() {
+  const router = useRouter();
+  const [files, setFiles] = useState<File[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleUploadSuccess = async (videoId: number) => {
+  const addFiles = useCallback((incoming: FileList | null) => {
+    if (!incoming) return;
+    setFiles((prev) => [...prev, ...Array.from(incoming)].slice(0, 15));
+    setError(null);
+  }, []);
+
+  const submit = async () => {
+    if (files.length === 0) return;
+    setSubmitting(true);
+    setError(null);
     try {
-      setSuccess('Upload successful! Starting analysis...')
-      setError(null)
-      setIsProcessing(true)
-      setStatusMessage('Processing video and extracting frames...')
-
-      // Trigger analysis
-      await analyzeVideo(videoId)
-      setStatusMessage('Analyzing damage with AI...')
-
-      // Poll for analysis completion
-      await pollUntilComplete(
-        () => checkAnalysisStatus(videoId),
-        (status) => status.analysis_complete === true,
-        60, // max attempts
-        2000 // 2 second intervals
-      )
-
-      setStatusMessage('Analysis complete! Redirecting to results...')
-
-      // Navigate to results page
-      setTimeout(() => {
-        router.push(`/results/${videoId}`)
-      }, 1000)
-    } catch (error: any) {
-      console.error('Analysis error:', error)
-      setError(error.message || 'Analysis failed. Please try again.')
-      setIsProcessing(false)
-      setStatusMessage('')
+      const { id } = await createAssessment(files);
+      router.push(`/results/${id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+      setSubmitting(false);
     }
-  }
-
-  const handleUploadError = (errorMessage: string) => {
-    setError(errorMessage)
-    setSuccess(null)
-    setIsProcessing(false)
-    setStatusMessage('')
-  }
+  };
 
   return (
-    <>
+    <main className="mx-auto max-w-xl px-4 py-16">
       <Head>
-        <title>AdjustR - Turn Photos into Instant Damage Insights</title>
-        <meta name="description" content="AI-Powered Property Damage Assessment Tool" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/favicon.ico" />
+        <title>AdjustR — Property Damage Assessment</title>
       </Head>
-      <main className="min-h-screen bg-gray-50">
-        <div className="container mx-auto px-4 py-8">
-          {/* Header */}
-          <header className="text-center mb-12">
-            <h1 className="text-4xl font-bold text-adjustr-green mb-2">
-              AdjustR
-            </h1>
-            <p className="text-gray-600 text-lg">
-              Turn photos into instant damage insights
-            </p>
-          </header>
+      <h1 className="text-2xl font-semibold">AdjustR</h1>
+      <p className="mt-1 text-sm text-gray-600">
+        Upload property photos (up to 15) for an AI damage assessment.
+      </p>
 
-          {/* Upload Section */}
-          <div className="max-w-2xl mx-auto">
-            <div className="bg-white rounded-lg shadow-md p-8">
-              <h2 className="text-2xl font-semibold text-gray-800 mb-4">
-                Upload Damage Photos or Videos
-              </h2>
-              <p className="text-gray-600 mb-6">
-                Upload property damage photos or videos to receive an instant AI-powered assessment
-              </p>
+      <label
+        className="mt-6 flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed border-gray-300 p-10 text-sm text-gray-600 hover:border-gray-400"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          addFiles(e.dataTransfer.files);
+        }}
+      >
+        Drag images here or click to browse
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          className="hidden"
+          onChange={(e) => addFiles(e.target.files)}
+        />
+      </label>
 
-              {/* Error message */}
-              {error && (
-                <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                  <div className="flex items-center">
-                    <svg className="h-5 w-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                    </svg>
-                    <span>{error}</span>
-                  </div>
-                </div>
-              )}
+      {files.length > 0 && (
+        <ul className="mt-4 space-y-1 text-sm">
+          {files.map((f, i) => (
+            <li key={i} className="flex justify-between">
+              <span className="truncate">{f.name}</span>
+              <button
+                className="ml-2 text-gray-400 hover:text-red-600"
+                onClick={() => setFiles(files.filter((_, j) => j !== i))}
+              >
+                remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
-              {/* Success message */}
-              {success && (
-                <div className="mb-6 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
-                  <div className="flex items-center">
-                    <svg className="h-5 w-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                    </svg>
-                    <span>{success}</span>
-                  </div>
-                </div>
-              )}
+      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
-              {/* Processing status */}
-              {isProcessing && statusMessage && (
-                <div className="mb-6 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded-lg">
-                  <div className="flex items-center">
-                    <svg className="animate-spin h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span>{statusMessage}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* File Upload Component */}
-              <FileUpload
-                onUploadSuccess={handleUploadSuccess}
-                onUploadError={handleUploadError}
-                disabled={isProcessing}
-              />
-            </div>
-
-            {/* Info Section */}
-            <div className="mt-8 bg-white rounded-lg shadow-md p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-3">
-                How it works
-              </h3>
-              <ol className="space-y-2 text-gray-600">
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-adjustr-green text-white rounded-full flex items-center justify-center text-sm mr-3">
-                    1
-                  </span>
-                  <span>Upload photos or videos of property damage</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-adjustr-green text-white rounded-full flex items-center justify-center text-sm mr-3">
-                    2
-                  </span>
-                  <span>Our AI analyzes and detects damage types</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-adjustr-green text-white rounded-full flex items-center justify-center text-sm mr-3">
-                    3
-                  </span>
-                  <span>Receive detailed assessment with cost estimates</span>
-                </li>
-                <li className="flex items-start">
-                  <span className="flex-shrink-0 w-6 h-6 bg-adjustr-green text-white rounded-full flex items-center justify-center text-sm mr-3">
-                    4
-                  </span>
-                  <span>Download professional PDF report</span>
-                </li>
-              </ol>
-            </div>
-          </div>
-        </div>
-      </main>
-    </>
-  )
+      <button
+        className="mt-6 w-full rounded-md bg-blue-600 py-2 text-white disabled:opacity-40"
+        disabled={files.length === 0 || submitting}
+        onClick={submit}
+      >
+        {submitting ? "Uploading…" : `Analyze ${files.length || ""} image${files.length === 1 ? "" : "s"}`}
+      </button>
+    </main>
+  );
 }

@@ -45,3 +45,8 @@ temp/
 
 # Logs
 *.log
+
+# Local data & venv
+.venv/
+data/
+benchmarks/results/
