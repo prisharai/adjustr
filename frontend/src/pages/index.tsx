@@ -47,9 +47,11 @@ export default function ModelSelectPage() {
       {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
 
       <div className="mt-8 space-y-4">
-        <button
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => choose("locate_anything")}
-          className="w-full rounded-lg border border-gray-300 p-5 text-left hover:border-blue-500 hover:shadow-sm"
+          className="cursor-pointer w-full rounded-lg border border-gray-300 p-5 text-left hover:border-blue-500 hover:shadow-sm"
         >
           <h2 className="text-xl font-medium">NVIDIA Locate Anything 3B</h2>
           <p className="mt-1 text-sm text-gray-600">
@@ -72,11 +74,13 @@ export default function ModelSelectPage() {
               GPU setup guide →
             </Link>
           </div>
-        </button>
+        </div>
 
-        <button
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => choose("yolov5")}
-          className="w-full rounded-lg border border-gray-300 p-5 text-left hover:border-blue-500 hover:shadow-sm"
+          className="cursor-pointer w-full rounded-lg border border-gray-300 p-5 text-left hover:border-blue-500 hover:shadow-sm"
         >
           <h2 className="text-xl font-medium">YOLOv5</h2>
           <p className="mt-1 text-sm text-gray-600">
@@ -84,7 +88,7 @@ export default function ModelSelectPage() {
             used. Runs in real time on any machine — kept as the baseline the
             benchmark measures Locate Anything against.
           </p>
-        </button>
+        </div>
       </div>
     </main>
   );

@@ -70,7 +70,7 @@ Key decisions:
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-DETECTOR_BACKEND=stub uvicorn app.main:app --reload   # stub: no GPU needed
+uvicorn app.main:app --reload
 
 # Frontend
 cd frontend
@@ -81,6 +81,12 @@ Or with Docker: `docker compose up --build` (stub detector by default;
 `DETECTOR_BACKEND=locate_anything docker compose up` on a CUDA host).
 
 API docs at http://localhost:8000/docs.
+
+The app opens on a **model picker**: NVIDIA Locate Anything 3B (requires a
+CUDA GPU — falls back to a clearly-labeled demo mode without one; see
+[docs/GPU_SETUP.md](docs/GPU_SETUP.md)) or YOLOv5 (real inference on any
+machine). A *Try it with 5 sample damage photos* button runs a curated demo
+that produces verified findings on any hardware.
 
 ## Tests
 

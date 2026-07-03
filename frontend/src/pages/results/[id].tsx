@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import Link from "next/link";
-import { Assessment, Finding, getAssessment } from "@/services/api";
+import { Assessment, Finding, MODEL_LABELS, getAssessment } from "@/services/api";
 
 const SEVERITY_STYLE: Record<string, string> = {
   minor: "bg-green-100 text-green-800",
@@ -83,7 +83,7 @@ export default function ResultsPage() {
         <title>Assessment #{String(id ?? "")} — AdjustR</title>
       </Head>
       <div className="flex items-center justify-between print:hidden">
-        <Link href="/" className="text-sm text-blue-600 hover:underline">
+        <Link href="/upload" className="text-sm text-blue-600 hover:underline">
           ← New assessment
         </Link>
         {report && (
@@ -97,14 +97,33 @@ export default function ResultsPage() {
       </div>
       <h1 className="mt-2 text-3xl font-semibold">Assessment #{String(id ?? "")}</h1>
 
-      {report?.meta?.detector_backend === "stub" && (
-        <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
-          <strong>Demo detector.</strong> This server is running without a GPU,
-          so results come from the built-in demo backend: the five bundled
-          sample photos produce verified findings, but any other image gets
-          placeholder output — not real analysis. For real inference run the
-          backend with <code>DETECTOR_BACKEND=locate_anything</code> on an
-          NVIDIA GPU.
+      {report?.meta && (
+        <span
+          className={`mt-3 inline-block rounded-full px-3 py-1 text-xs font-medium ${
+            report.meta.mode === "demo"
+              ? "bg-amber-100 text-amber-900"
+              : "bg-emerald-100 text-emerald-900"
+          }`}
+        >
+          {MODEL_LABELS[report.meta.requested_model] ?? report.meta.requested_model}
+          {report.meta.mode === "demo"
+            ? " — demo/stub mode"
+            : report.meta.requested_model === "locate_anything"
+              ? " — real GPU inference"
+              : " — real inference"}
+        </span>
+      )}
+
+      {report?.meta?.mode === "demo" && (
+        <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 print:hidden">
+          <strong>Demo mode.</strong> No NVIDIA CUDA GPU was available, so
+          Locate Anything did not actually run: the five bundled sample photos
+          return verified findings, but any other image gets placeholder
+          output — not real analysis. See the{" "}
+          <Link href="/gpu-guide" className="font-medium text-blue-700 hover:underline">
+            GPU setup guide
+          </Link>{" "}
+          to enable real inference.
         </div>
       )}
 
